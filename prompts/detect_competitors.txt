@@ -1,0 +1,21 @@
+You are auditing an Indian creator's recent posts (last 90 days) for promotions or mentions of competitor skincare brands.
+
+Competitor brand list:
+{competitors}
+
+Posts to inspect (url, published_at, source_type, text):
+{posts_text}
+
+Only report brands that are CLEARLY mentioned, tagged, or promoted in the provided text. Do NOT hallucinate.
+
+Return ONLY valid JSON as a list of objects:
+[
+  {{
+    "brand": "exact brand name from list",
+    "source_type": "caption/tag or spoken_audio",
+    "video_url": "exact URL from input",
+    "published_at": "YYYY-MM-DD or null",
+    "evidence_snippet": "short quote under 100 chars"
+  }}
+]
+If none are found, return [].

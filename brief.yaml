@@ -1,0 +1,86 @@
+name: "Dermatouch 150 Regional Nano & Micro Creators"
+description: "50 Hindi, 50 Gujarati, 50 Marathi creators across 6 evenly mixed genres (25 each)."
+location:
+  country: "India"
+  region_filter: ""
+
+languages:
+  - name: "Hindi"
+    target: 50
+    search_terms: ["hindi", "india"]
+    default_states: ["Delhi", "Maharashtra", "Uttar Pradesh", "Rajasthan", "Madhya Pradesh"]
+  - name: "Gujarati"
+    target: 50
+    search_terms: ["gujarati", "gujarat", "ahmedabad", "surat", "vadodara", "rajkot"]
+    default_states: ["Gujarat"]
+  - name: "Marathi"
+    target: 50
+    search_terms: ["marathi", "maharashtra", "pune", "mumbai", "nagpur", "nashik"]
+    default_states: ["Maharashtra"]
+
+tiers:
+  Nano:
+    min_followers: 1000
+    max_followers: 10000
+  Micro:
+    min_followers: 10000
+    max_followers: 100000
+
+genres:
+  - group: "Beauty"
+    target: 25
+    niche_options: ["Beauty"]
+    keywords:
+      - "skincare"
+      - "makeup"
+      - "beauty tips"
+      - "skincare routine"
+  - group: "Doctors"
+    target: 25
+    niche_options: ["Dermat", "Doctor", "Cosmetologist"]
+    keywords:
+      - "dermatologist"
+      - "skin doctor"
+      - "cosmetologist"
+      - "MBBS dermatologist"
+  - group: "Pharmacists"
+    target: 25
+    niche_options: ["pharmacist", "Chemist"]
+    keywords:
+      - "pharmacist"
+      - "chemist"
+      - "medical store"
+      - "skincare pharmacist"
+  - group: "Salons and clinics"
+    target: 25
+    niche_options: ["Salon/Parlour", "Clinic"]
+    keywords:
+      - "skin clinic"
+      - "beauty parlour"
+      - "salon"
+      - "derma clinic"
+  - group: "Vlogs"
+    target: 25
+    niche_options: ["Vlogs"]
+    keywords:
+      - "daily vlog"
+      - "lifestyle vlog"
+      - "family vlog"
+      - "mini vlog"
+  - group: "Entertainment"
+    target: 25
+    niche_options: ["Entertainment", "Fact", "RJ", "Series"]
+    keywords:
+      - "comedy reels"
+      - "facts"
+      - "RJ"
+      - "web series"
+
+platforms:
+  primary_priority: ["Instagram", "YouTube"]
+  cross_check: ["Instagram", "YouTube", "Facebook", "LinkedIn", "Snapchat"]
+
+competitor_lookback_days: 90
+recent_posts_to_check: 10
+best_pick_count: 30
+output_file: "Onboarding Format (1) 1.xlsx"

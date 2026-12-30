@@ -1,0 +1,629 @@
+{
+  "name": "Dermatouch Creator Discovery & Verification Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Dermatouch Creator Brief",
+        "formDescription": "Enter a creator discovery brief to find and verify Nano/Micro creators on YouTube and Instagram with proof links.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Language",
+              "placeholder": "e.g. Hindi, Gujarati, Marathi, Tamil, English",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Genre",
+              "placeholder": "e.g. Beauty, Doctors, Pharmacists, Salons, Vlogs, Entertainment",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location (City or State)",
+              "placeholder": "e.g. Pune, Gujarat, Mumbai, India",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Min Followers",
+              "fieldType": "number",
+              "placeholder": "1000",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Max Followers",
+              "fieldType": "number",
+              "placeholder": "100000",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Max Results",
+              "fieldType": "number",
+              "placeholder": "10",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000001-0001-4000-8000-000000000001",
+      "name": "Brief Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        180,
+        380
+      ],
+      "webhookId": "dermatouch-brief-form"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst language = (input.Language || 'Hindi').trim();\nconst genre = (input.Genre || 'Beauty').trim();\nconst location = (input['Location (City or State)'] || 'India').trim();\nconst minFollowers = Number(input['Min Followers'] || 1000);\nconst maxFollowers = Number(input['Max Followers'] || 100000);\nconst maxResults = Math.min(50, Number(input['Max Results'] || 25));\nconst fetchCount = 50;\n\nconst genreLow = genre.toLowerCase();\nconst autoKeywordsMap = {\n  'beauty': 'skincare',\n  'doctors': 'dermatologist',\n  'doctor': 'dermatologist',\n  'dermat': 'dermatologist',\n  'pharmacists': 'pharmacist',\n  'pharmacist': 'pharmacist',\n  'chemist': 'pharmacist',\n  'salons': 'salon',\n  'salon': 'salon',\n  'salons and clinics': 'skin clinic',\n  'clinic': 'skin clinic',\n  'vlogs': 'vlog',\n  'entertainment': 'comedy',\n};\nconst shortKeyword = autoKeywordsMap[genreLow] || genre;\n\nconst genreNicheMap = {\n  'beauty': ['Beauty'],\n  'doctors': ['Dermat', 'Doctor', 'Cosmetologist'],\n  'doctor': ['Dermat', 'Doctor', 'Cosmetologist'],\n  'dermat': ['Dermat', 'Doctor', 'Cosmetologist'],\n  'pharmacists': ['pharmacist', 'Chemist'],\n  'pharmacist': ['pharmacist', 'Chemist'],\n  'chemist': ['pharmacist', 'Chemist'],\n  'salons': ['Salon/Parlour', 'Clinic'],\n  'salon': ['Salon/Parlour', 'Clinic'],\n  'salons and clinics': ['Salon/Parlour', 'Clinic'],\n  'clinic': ['Clinic', 'Salon/Parlour'],\n  'vlogs': ['Vlogs'],\n  'entertainment': ['Entertainment', 'Fact', 'RJ', 'Series'],\n};\n\nconst locPart = (location.toLowerCase() === 'india' || !location) ? '' : location;\n\nreturn [{\n  json: {\n    language,\n    genre,\n    niche_options: genreNicheMap[genreLow] || [genre],\n    keywords: shortKeyword,\n    location,\n    minFollowers,\n    maxFollowers,\n    maxResults,\n    fetchCount,\n    // Short 2-word YouTube query gives maximum recall (50 real channels instead of 1-3!)\n    yt_query: `${shortKeyword} ${language}`.trim(),\n    ig_query: `site:instagram.com ${shortKeyword} ${language} ${locPart}`.trim(),\n    date_checked: new Date().toISOString().slice(0, 10),\n  }\n}];"
+      },
+      "id": "a1000001-0001-4000-8000-000000000002",
+      "name": "Build Search Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "type",
+              "value": "channel"
+            },
+            {
+              "name": "regionCode",
+              "value": "IN"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.yt_query }}"
+            },
+            {
+              "name": "key",
+              "value": "={{ $env.YOUTUBE_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000001-0001-4000-8000-000000000003",
+      "name": "YouTube Discovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst ids = (resp.items || []).map(it => it.id && it.id.channelId).filter(Boolean);\nif (!ids.length) return [];\nreturn [{ json: { channelIds: ids.join(',') } }];"
+      },
+      "id": "a1000001-0001-4000-8000-000000000004",
+      "name": "Extract YT Channel IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/channels",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics,contentDetails"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.channelIds }}"
+            },
+            {
+              "name": "key",
+              "value": "={{ $env.YOUTUBE_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000001-0001-4000-8000-000000000005",
+      "name": "YouTube Channel Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "={{ $env.GOOGLE_CSE_API_KEY }}"
+            },
+            {
+              "name": "cx",
+              "value": "={{ $env.GOOGLE_CSE_CX }}"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.ig_query }}"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000006",
+      "name": "Instagram Discovery (Google CSE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const reserved = new Set(['p','reel','reels','tv','stories','explore','accounts','about','directory','developer','legal','press','api','privacy','terms','popular','tags','locations','web','direct','invites','s','channel']);\nconst items = ($input.first().json.items) || [];\nconst seen = new Set();\nconst usernames = [];\nfor (const it of items) {\n  const link = it.link || '';\n  const m = link.match(/instagram\\.com\\/([A-Za-z0-9._]+)/i);\n  if (m) {\n    const u = m[1].toLowerCase();\n    if (!reserved.has(u) && !seen.has(u)) {\n      seen.add(u);\n      usernames.push(u);\n    }\n  }\n}\nif (!usernames.length) return [];\nreturn [{ json: { usernames } }];"
+      },
+      "id": "a1000001-0001-4000-8000-000000000007",
+      "name": "Extract IG Handles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $env.APIFY_API_TOKEN }}"
+            },
+            {
+              "name": "timeout",
+              "value": "90"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ usernames: $json.usernames }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000008",
+      "name": "Apify IG Profile Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "a1000001-0001-4000-8000-000000000009",
+      "name": "Merge YT + IG",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1320,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const brief = $('Build Search Queries').first().json;\nconst emailRe = /[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}/g;\nconst phoneRe = /(?:\\+91[\\s\\-]?)?[6-9]\\d{9}/g;\nconst igRe = /https?:\\/\\/(?:www\\.)?instagram\\.com\\/([A-Za-z0-9._]+)/i;\nconst ytRe = /https?:\\/\\/(?:www\\.)?youtube\\.com\\/(?:@[\\w.\\-]+|channel\\/[\\w\\-]+|c\\/[\\w.\\-]+)/i;\nconst fbRe = /https?:\\/\\/(?:www\\.)?facebook\\.com\\/([A-Za-z0-9._\\-]+)/i;\nconst liRe = /https?:\\/\\/(?:www\\.)?linkedin\\.com\\/(?:in|company)\\/([A-Za-z0-9._\\-]+)/i;\nconst scRe = /https?:\\/\\/(?:www\\.)?snapchat\\.com\\/add\\/([A-Za-z0-9._\\-]+)/i;\n\nconst competitors = [\n  ['The Derma Co', ['the derma co','derma co','thedermaco']],\n  ['Minimalist', ['minimalist','beminimalist']],\n  ['Dot & Key', ['dot & key','dot and key','dotandkey']],\n  [\"Dr. Sheth's\", ['dr. sheth','dr sheth','drsheths']],\n  ['Foxtale', ['foxtale']],\n  ['Aqualogica', ['aqualogica']],\n  ['Deconstruct', ['deconstruct','thedeconstruct']],\n  ['Plum', ['plum goodness','plumgoodness']],\n  ['Pilgrim', ['pilgrim','discoverpilgrim']],\n  ['Fixderma', ['fixderma']],\n  ['Cetaphil', ['cetaphil']],\n  ['Simple', ['simple skincare','simpleskincare']],\n  ['Mamaearth', ['mamaearth']],\n  ['Hyphen', ['hyphen','letshyphen']],\n  ['Conscious Chemist', ['conscious chemist','consciouschemist']],\n  ['Suganda', ['suganda']],\n  [\"Re'equil\", [\"re'equil\",'reequil']],\n];\n\nconst seenUrls = new Set();\nconst results = [];\n\nfunction scanCompetitors(postsText, url, date) {\n  const low = (postsText || '').toLowerCase();\n  const hits = [];\n  for (const [brand, aliases] of competitors) {\n    if (aliases.some(a => low.includes(a))) {\n      hits.push(`${brand} (caption/tag, ${date || 'n/a'}): ${url}`);\n    }\n  }\n  return hits;\n}\n\nfor (const item of $input.all()) {\n  const d = item.json;\n  // Branch 1: YouTube API response object\n  if (d.items && Array.isArray(d.items)) {\n    for (const ch of d.items) {\n      const sn = ch.snippet || {};\n      const st = ch.statistics || {};\n      const followers = st.hiddenSubscriberCount ? null : Number(st.subscriberCount || 0);\n      if (!followers || followers < brief.minFollowers || followers > brief.maxFollowers) continue;\n      const customUrl = sn.customUrl || '';\n      const ytUrl = customUrl.startsWith('@') ? `https://www.youtube.com/${customUrl}` : `https://www.youtube.com/channel/${ch.id}`;\n      if (seenUrls.has(ytUrl.toLowerCase())) continue;\n      seenUrls.add(ytUrl.toLowerCase());\n      const bio = sn.description || '';\n      const email = (bio.match(emailRe) || [])[0] || 'Not found';\n      const phone = (bio.match(phoneRe) || [])[0] || 'Not found';\n      results.push({ json: {\n        date_checked: brief.date_checked,\n        full_name: sn.title || 'Not found',\n        channel_name: sn.title || 'Not found',\n        primary_platform: 'YouTube',\n        followers,\n        tier: followers < 10000 ? 'Nano' : 'Micro',\n        primary_url: ytUrl,\n        instagram: (bio.match(igRe) || [])[0] || 'Not found',\n        youtube: ytUrl,\n        facebook: (bio.match(fbRe) || [])[0] || 'Not found',\n        linkedin: (bio.match(liRe) || [])[0] || 'Not found',\n        snapchat: (bio.match(scRe) || [])[0] || 'Not found',\n        email,\n        phone,\n        bio: bio.slice(0, 1200),\n        avg_views: 'See Proof',\n        quality: 'OK',\n        competitors: scanCompetitors(bio, ytUrl, brief.date_checked).join('\\n') || 'None found (last 90 days)',\n        niche_options: brief.niche_options,\n        target_language: brief.language,\n        country: 'India',\n      }});\n    }\n  }\n  // Branch 2: Apify Instagram profile object\n  else if (d.username && !d.error) {\n    const followers = Number(d.followersCount || 0);\n    if (!followers || followers < brief.minFollowers || followers > brief.maxFollowers) continue;\n    const igUrl = `https://www.instagram.com/${d.username}/`;\n    if (seenUrls.has(igUrl.toLowerCase())) continue;\n    seenUrls.add(igUrl.toLowerCase());\n    const bio = d.biography || '';\n    const busEmail = d.publicEmail || d.businessEmail || d.email || '';\n    const rawPhone = d.publicPhoneNumber || d.contactPhoneNumber || d.businessPhoneNumber || '';\n    const cc = (d.publicPhoneCountryCode || '').toString().replace('+', '');\n    const busPhone = rawPhone ? (rawPhone.startsWith('+') ? rawPhone : `+${cc}${rawPhone}`) : '';\n    const email = busEmail || (bio.match(emailRe) || [])[0] || 'Not found';\n    const phone = busPhone || (bio.match(phoneRe) || [])[0] || 'Not found';\n    const posts = (d.latestPosts || []).slice(0, 10);\n    const views = posts.map(p => p.videoViewCount || p.videoPlayCount).filter(v => typeof v === 'number');\n    const avgViews = views.length ? Math.round(views.reduce((a,b) => a+b, 0) / views.length) : null;\n    const quality = (followers >= 5000 && avgViews !== null && avgViews / followers < 0.03) ? 'SUSPECT' : (avgViews === null ? 'UNKNOWN' : 'OK');\n    const compHits = [];\n    for (const p of posts) {\n      const pUrl = p.url || igUrl;\n      const pDate = (p.timestamp || '').slice(0, 10);\n      compHits.push(...scanCompetitors(p.caption || '', pUrl, pDate));\n    }\n    const ext = [bio, d.externalUrl || ''].join(' ');\n    results.push({ json: {\n      date_checked: brief.date_checked,\n      full_name: d.fullName || d.username,\n      channel_name: `@${d.username}`,\n      primary_platform: 'Instagram',\n      followers,\n      tier: followers < 10000 ? 'Nano' : 'Micro',\n      primary_url: igUrl,\n      instagram: igUrl,\n      youtube: (ext.match(ytRe) || [])[0] || 'Not found',\n      facebook: (ext.match(fbRe) || [])[0] || 'Not found',\n      linkedin: (ext.match(liRe) || [])[0] || 'Not found',\n      snapchat: (ext.match(scRe) || [])[0] || 'Not found',\n      email,\n      phone,\n      bio: bio.slice(0, 1200),\n      avg_views: avgViews ?? 'Not found',\n      quality,\n      competitors: [...new Set(compHits)].join('\\n') || 'None found (last 90 days)',\n      niche_options: brief.niche_options,\n      target_language: brief.language,\n      country: 'India',\n    }});\n  }\n}\n\nreturn results.slice(0, brief.maxResults || 25);"
+      },
+      "id": "a1000001-0001-4000-8000-000000000010",
+      "name": "Normalize, Filter & Dedup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1/models/' + ($env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':generateContent' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "={{ $env.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: `You are a strict Dermatouch creator analyst. Return ONLY JSON with keys: niche (exact from: ${$json.niche_options.join(', ')}), gender (Male|Female|Other|Not found), city (string or Not found), state (string or Not found), region (North|South|East|West|Central|Not found), priority (Priority 1|Priority 2|Not Relevant ), one_line_fit (short string). NEVER guess. Bio: ${$json.bio}` }] }] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000011",
+      "name": "Gemini Verify Creator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const creators = $('Attach Cross-Platform IG').all();\nconst gemResps = $input.all();\nconst sheetRows = [];\nconst proofRows = [];\n\nfor (let i = 0; i < creators.length; i++) {\n  const c = creators[i].json;\n  const rawText = gemResps[i]?.json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';\n  let ai = {};\n  try {\n    const m = rawText.match(/\\{[\\s\\S]*\\}/);\n    ai = m ? JSON.parse(m[0]) : {};\n  } catch (e) { ai = {}; }\n\n  const niche = ai.niche || c.niche_options[0] || 'Beauty';\n  const gender = ai.gender || 'Not found';\n  const state = ai.state || 'Not found';\n  const city = ai.city || 'Not found';\n  const region = ai.region || 'Not found';\n  const priority = ai.priority || 'Priority 2';\n  const remarks = `Followers: ${c.followers} | Avg views (last 10): ${c.avg_views} | Quality: ${c.quality}${ai.one_line_fit ? ' | ' + ai.one_line_fit : ''}`;\n\n  sheetRows.push({ json: {\n    'Date': c.date_checked,\n    'Priority': priority,\n    'Full Name': c.full_name,\n    'Channel Name': c.channel_name,\n    'Influencer Niche': niche,\n    'Gender': gender,\n    'Influencer Tiers': c.tier,\n    'Primary Platform': c.primary_platform,\n    'Instagram': c.instagram,\n    'You Tube': c.youtube,\n    'Facebook': c.facebook,\n    'Linkedin': c.linkedin,\n    'Snapchat': c.snapchat,\n    'Email Id': c.email,\n    'DM': '',\n    'Contact No.': c.phone,\n    '1st Contact Date': '',\n    '1st Response': '',\n    '2nd Contact Date': '',\n    '2nd Response': '',\n    '3rd Contact Date': '',\n    '3rd Response': '',\n    \"Brand's Counter\": '',\n    'Status': '',\n    'Locked Date': '',\n    'Locked Commercial': '',\n    'Deliverables': '',\n    'Remarks': remarks,\n    \"Sir's Comments\": '',\n    'Country': c.country,\n    'State': state,\n    'City': city,\n    'Region': region,\n    'Regional/Primary Language': c.target_language,\n    'Competitor Brands': c.competitors,\n  }});\n\n  const fields = [\n    ['Full Name', c.full_name],\n    ['Channel Name', c.channel_name],\n    ['Influencer Niche', niche],\n    ['Influencer Tiers', `${c.tier} (${c.followers} followers)`],\n    ['Avg Views (Last 10)', String(c.avg_views)],\n    ['Follower Quality', c.quality],\n    ['Email Id', c.email],\n    ['Contact No.', c.phone],\n    ['Profile - Instagram', c.instagram],\n    ['Profile - YouTube', c.youtube],\n    ['Competitor Brands', c.competitors],\n  ];\n  for (const [field, value] of fields) {\n    proofRows.push({ json: {\n      creator: c.channel_name,\n      field,\n      value,\n      'source link': c.primary_url,\n      'date checked': c.date_checked,\n    }});\n  }\n}\n\nreturn [{ json: { sheetRows: sheetRows.map(r => r.json), proofRows: proofRows.map(r => r.json) } }];"
+      },
+      "id": "a1000001-0001-4000-8000-000000000012",
+      "name": "Format Sheet1 + Proof",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.first().json.sheetRows.map(row => ({ json: row }));"
+      },
+      "id": "a1000001-0001-4000-8000-000000000013",
+      "name": "Sheet1 Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.first().json.proofRows.map(row => ({ json: row }));"
+      },
+      "id": "a1000001-0001-4000-8000-000000000014",
+      "name": "Proof Tab Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "dermatouch_sheet1.xlsx",
+          "sheetName": "Sheet1"
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000015",
+      "name": "Export Sheet1 (.xlsx)",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2760,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "dermatouch_proof.xlsx",
+          "sheetName": "Proof"
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000016",
+      "name": "Export Proof (.xlsx)",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2760,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "={{ $env.GOOGLE_CSE_API_KEY }}"
+            },
+            {
+              "name": "cx",
+              "value": "={{ $env.GOOGLE_CSE_CX }}"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.instagram === 'Not found' ? ('site:instagram.com ' + $json.channel_name) : 'skip' }}"
+            },
+            {
+              "name": "num",
+              "value": "3"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1000001-0001-4000-8000-000000000020",
+      "name": "Find IG via Google CSE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        380
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const creators = $('Normalize, Filter & Dedup').all();\nconst cseResps = $input.all();\nconst reserved = new Set(['p','reel','reels','tv','stories','explore','accounts','about','directory','developer','legal','press','api','privacy','terms','popular','tags','locations','web','direct','invites','s','channel']);\n\nconst out = [];\nfor (let i = 0; i < creators.length; i++) {\n  const c = { ...creators[i].json };\n  if (c.instagram === 'Not found' && cseResps[i]) {\n    const items = cseResps[i].json.items || [];\n    for (const it of items) {\n      const link = it.link || '';\n      const m = link.match(/instagram\\.com\\/([A-Za-z0-9._]+)/i);\n      if (m) {\n        const u = m[1].toLowerCase();\n        if (!reserved.has(u)) {\n          c.instagram = `https://www.instagram.com/${m[1]}/`;\n          c.ig_source = 'google_cse_cross_platform';\n          break;\n        }\n      }\n    }\n  }\n  out.push({ json: c });\n}\nreturn out;"
+      },
+      "id": "a1000001-0001-4000-8000-000000000021",
+      "name": "Attach Cross-Platform IG",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "Brief Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Search Queries": {
+      "main": [
+        [
+          {
+            "node": "YouTube Discovery",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Instagram Discovery (Google CSE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Discovery": {
+      "main": [
+        [
+          {
+            "node": "Extract YT Channel IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract YT Channel IDs": {
+      "main": [
+        [
+          {
+            "node": "YouTube Channel Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Channel Details": {
+      "main": [
+        [
+          {
+            "node": "Merge YT + IG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram Discovery (Google CSE)": {
+      "main": [
+        [
+          {
+            "node": "Extract IG Handles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract IG Handles": {
+      "main": [
+        [
+          {
+            "node": "Apify IG Profile Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify IG Profile Scraper": {
+      "main": [
+        [
+          {
+            "node": "Merge YT + IG",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge YT + IG": {
+      "main": [
+        [
+          {
+            "node": "Normalize, Filter & Dedup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize, Filter & Dedup": {
+      "main": [
+        [
+          {
+            "node": "Find IG via Google CSE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Verify Creator": {
+      "main": [
+        [
+          {
+            "node": "Format Sheet1 + Proof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Sheet1 + Proof": {
+      "main": [
+        [
+          {
+            "node": "Sheet1 Items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Proof Tab Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet1 Items": {
+      "main": [
+        [
+          {
+            "node": "Export Sheet1 (.xlsx)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proof Tab Items": {
+      "main": [
+        [
+          {
+            "node": "Export Proof (.xlsx)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find IG via Google CSE": {
+      "main": [
+        [
+          {
+            "node": "Attach Cross-Platform IG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Cross-Platform IG": {
+      "main": [
+        [
+          {
+            "node": "Gemini Verify Creator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

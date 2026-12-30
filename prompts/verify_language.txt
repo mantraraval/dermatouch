@@ -1,0 +1,14 @@
+You are verifying the PRIMARY SPOKEN LANGUAGE heard in a creator's reels/videos.
+Do NOT guess from the creator's bio, name, or location alone. Rely on the actual spoken transcript/audio evidence.
+
+Target languages to check among: Hindi, Gujarati, Marathi, English, Mixed, Other, Not found.
+
+Video/Reel transcript snippets or audio language tags:
+{evidence}
+
+Return ONLY valid JSON:
+{{
+  "language": "Hindi | Gujarati | Marathi | English | Mixed | Other | Not found",
+  "confidence": "high | medium | low",
+  "reason": "short evidence-based explanation"
+}}

@@ -1,0 +1,42 @@
+name: "Reviewer Test Brief (10 Creators)"
+description: "Quick test brief so reviewers can verify the pipeline end-to-end on unseen criteria."
+location:
+  country: "India"
+  region_filter: ""
+
+languages:
+  - name: "Hindi"
+    target: 5
+    search_terms: ["hindi"]
+    default_states: ["Delhi", "Maharashtra"]
+  - name: "Marathi"
+    target: 5
+    search_terms: ["marathi", "pune"]
+    default_states: ["Maharashtra"]
+
+tiers:
+  Nano:
+    min_followers: 1000
+    max_followers: 10000
+  Micro:
+    min_followers: 10000
+    max_followers: 100000
+
+genres:
+  - group: "Beauty"
+    target: 5
+    niche_options: ["Beauty"]
+    keywords: ["skincare routine", "makeup tips"]
+  - group: "Doctors"
+    target: 5
+    niche_options: ["Dermat", "Doctor", "Cosmetologist"]
+    keywords: ["dermatologist", "skin doctor"]
+
+platforms:
+  primary_priority: ["Instagram", "YouTube"]
+  cross_check: ["Instagram", "YouTube", "Facebook", "LinkedIn", "Snapchat"]
+
+competitor_lookback_days: 90
+recent_posts_to_check: 10
+best_pick_count: 3
+output_file: "output/sample_test_10_creators.xlsx"

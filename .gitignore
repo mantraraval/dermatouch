@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.cache/
+tmp_audio/
+output/*.xlsx
+output/*.json
+output/*.jsonl
+!output/.gitkeep
+*.session
+*.cookies.txt
+.DS_Store
+n8n/*.local.json

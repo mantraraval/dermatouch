@@ -1,0 +1,13 @@
+You are selecting the best {count} creators for Dermatouch (Indian dermatologist-backed active-ingredient skincare brand).
+Pick creators with strong audience trust, authentic engagement (not SUSPECT follower quality), relevant niche, and clear language verification.
+
+Candidates (JSON):
+{candidates_json}
+
+Return ONLY valid JSON as a list of up to {count} objects:
+[
+  {{
+    "creator_id": "exact creator_id from input",
+    "reason": "one crisp sentence explaining why Dermatouch should pick this creator"
+  }}
+]
